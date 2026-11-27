@@ -22,7 +22,6 @@ from .tables import Row, parse_header
 
 GAME_FOLDER = 'Crimson Desert'
 EXE_NAME = 'CrimsonDesert.exe'
-_BODY = re.compile(r'(^|/)(inventory(\.[^/]+)?)\.staticinfobody$')
 
 
 @dataclass
@@ -103,8 +102,10 @@ def decode_entry(entry: Entry) -> bytes:
     return lz4.block.decompress(raw, uncompressed_size=entry.size) if entry.compressed else raw
 
 
-def find_inventory_tables(game: Path, groups: Optional[Iterable[Path]] = None) -> List[InventoryTable]:
-    """Find every inventory table in the game, base first, then DLC."""
+def find_inventory_tables(game: Path, groups: Optional[Iterable[Path]] = None,
+                          stem: str = 'inventory') -> List[InventoryTable]:
+    """Find every copy of a static-info table (default: inventory), base first, then DLC."""
+    pattern = re.compile(r'(^|/)(' + re.escape(stem) + r'(\.[^/]+)?)\.staticinfobody$')
     tables = []
     for group in groups if groups is not None else group_dirs(game):
         try:
@@ -113,7 +114,7 @@ def find_inventory_tables(game: Path, groups: Optional[Iterable[Path]] = None) -
             continue
         by_path: Dict[str, Entry] = {e.path: e for e in pamt.entries}
         for path, body in by_path.items():
-            m = _BODY.search(path)
+            m = pattern.search(path)
             if not m:
                 continue
             header = by_path.get(path[:-len('body')] + 'header')

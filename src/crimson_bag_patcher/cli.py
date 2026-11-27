@@ -1,4 +1,4 @@
-"""Command line: `crimson-bag status | patch | apply | dump | restore`."""
+﻿"""Command line: `crimson-bag status | patch | apply | dump | restore`."""
 from __future__ import annotations
 
 import argparse
@@ -9,8 +9,9 @@ from typing import List, Optional
 
 from . import __version__
 from .backup import BackupStore, default_backup_dir
-from .config import dump, load_request
+from .config import dump, load_config
 from .game import decode_entry, find_game_dir, find_inventory_tables, is_game_running
+from .items import find_item_tables, plan_stacks
 from .patcher import apply, plan
 from .tables import LIMIT, read_limits
 
@@ -59,6 +60,10 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument('config', type=Path, help='JSON file: {"Character": {"start": 600, "max": 999}, ...}')
     s.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
 
+    s = sub.add_parser('stack', help='raise every stackable item to a stack size (backs up first)')
+    s.add_argument('size', type=int, help='new stack size, e.g. 999')
+    s.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
+
     s = sub.add_parser('dump', help="write the game's current limits to an editable JSON config")
     s.add_argument('-o', '--output', type=Path, default=Path('inventory.json'), help='file to write (default: inventory.json)')
 
@@ -95,9 +100,10 @@ def _status(game: Path, inventory: str, show_all: bool) -> int:
     return 0
 
 
-def _patch(game: Path, store: BackupStore, request, yes: bool) -> int:
+def _patch(game: Path, store: BackupStore, request, stack: Optional[int], yes: bool) -> int:
     try:
-        changes = plan(find_inventory_tables(game), request)
+        changes = plan(find_inventory_tables(game), request) if request else []
+        stacks = plan_stacks(find_item_tables(game), stack) if stack is not None else []
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
@@ -106,6 +112,9 @@ def _patch(game: Path, store: BackupStore, request, yes: bool) -> int:
             mark = '' if r.old != r.new else '  (unchanged)'
             print(f'  {c.table.location}/{c.table.name} {r.row.name}: '
                   f'start {r.old.start} -> {r.new.start}, max {r.old.max} -> {r.new.max}{mark}')
+    for s in stacks:
+        print(f'  {s.table.location}/{s.table.name}: {len(s.changed)} stackable items -> stack {stack}')
+    changes = changes + stacks
     if not any(c.needed for c in changes):
         print('Already set; nothing to do.')
         return 0
@@ -141,19 +150,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         print('Close Crimson Desert first.', file=sys.stderr)
         return 1
 
-    if args.command in ('patch', 'apply'):
+    if args.command in ('patch', 'apply', 'stack'):
+        request, stack = {}, None
         if args.command == 'patch':
             if args.start is None and args.maximum is None:
                 print('Give --start and/or --max.', file=sys.stderr)
                 return 2
             request = {args.inventory: (args.start, args.maximum)}
+        elif args.command == 'stack':
+            stack = args.size
         else:
             try:
-                request = load_request(args.config)
+                config = load_config(args.config)
             except (OSError, ValueError) as e:
                 print(e, file=sys.stderr)
                 return 1
-        return _patch(game, store, request, args.yes)
+            request, stack = config.inventories, config.item_stack_size
+        return _patch(game, store, request, stack, args.yes)
 
     if args.command == 'restore':
         entries = store.entries()

@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 
 from crimson_bag_patcher.checksum import checksum_file
 from crimson_bag_patcher.game import decode_entry, find_inventory_tables, group_dirs
@@ -49,7 +49,7 @@ def test_pamt_lists_entries_and_checksum(tmp_path):
 
 def test_finds_base_and_dlc_tables(tmp_path):
     game = build_game(tmp_path)
-    assert [g.name for g in group_dirs(game)] == ['0000', '0008', '0008']
+    assert [g.name for g in group_dirs(game)] == ['0000', '0008', '0009', '0008']
     tables = find_inventory_tables(game)
     assert [(t.location, t.name) for t in tables] == [
         ('0008', 'inventory'), ('dlc/dlc_01/0008', 'inventory.dlc_01')]

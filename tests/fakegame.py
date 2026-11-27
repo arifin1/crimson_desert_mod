@@ -28,6 +28,18 @@ def build_inventory(rows: List[Tuple[int, str, int, int]]) -> Tuple[bytes, bytes
     return bytes(header), bytes(body)
 
 
+def build_items(rows: List[Tuple[int, str, int]]) -> Tuple[bytes, bytes]:
+    """Return (header, body) for iteminfo rows of (key, name, stack size)."""
+    body, header = bytearray(), bytearray(struct.pack('<H', len(rows)))
+    for i, (key, name, stack) in enumerate(rows):
+        rec = bytearray(struct.pack('<II', key, i)) + b'\x00\xff\xff' + struct.pack('<Q', stack)
+        varied = random.Random(key).randbytes(200)
+        rec += varied + (b'item-' + name.encode()) * 10 + varied[:100]
+        header += struct.pack('<II', key, len(name)) + name.encode() + struct.pack('<II', len(body), len(rec))
+        body += rec
+    return bytes(header), bytes(body)
+
+
 def _tree(names: List[str]) -> Tuple[bytes, List[int]]:
     out, refs = bytearray(), []
     for n in names:
@@ -88,10 +100,18 @@ def build_game(root: Path) -> Path:
         (TABLE_DIR, 'inventory', 1, base_h),
         (TABLE_DIR, 'zzz_after', 2, b'more data after the table ' * 300),
     ])
+    items_h, items_b = build_items([(50001, 'Arrow', 100), (10, 'Sword', 1), (11, 'Apple', 50), (12, 'Gold', 9 * 10 ** 18)])
+    build_group(game / '0009', [
+        (TABLE_DIR, 'iteminfo', 0, items_b),
+        (TABLE_DIR, 'iteminfo', 1, items_h),
+    ])
     dlc_h, dlc_b = build_inventory([(2, 'Character', 50, 240), (22, 'XamacaWareHouse', 10, 1000)])
+    dlc_ih, dlc_ib = build_items([(50001, 'Arrow', 100), (13, 'Shield', 1), (14, 'Herb', 5)])
     build_group(game / 'dlc' / 'dlc_01' / '0008', [
         (TABLE_DIR, 'inventory.dlc_01', 0, dlc_b),
         (TABLE_DIR, 'inventory.dlc_01', 1, dlc_h),
+        (TABLE_DIR, 'iteminfo.dlc_01', 0, dlc_ib),
+        (TABLE_DIR, 'iteminfo.dlc_01', 1, dlc_ih),
     ])
     build_group(game / '0000', [('ui', 'nothing', 2, b'x' * 100)])
     return game

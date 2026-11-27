@@ -1,0 +1,58 @@
+import json
+
+import pytest
+
+from crimson_bag_patcher import cli
+from crimson_bag_patcher.backup import BackupStore
+from crimson_bag_patcher.checksum import checksum_file
+from crimson_bag_patcher.game import decode_entry
+from crimson_bag_patcher.items import find_item_tables, plan_stacks, read_stack
+from crimson_bag_patcher.pamt import read_pamt
+from crimson_bag_patcher.patcher import apply
+from fakegame import build_game
+
+
+def stacks(game):
+    out = {}
+    for t in find_item_tables(game):
+        body = decode_entry(t.body)
+        out[t.location] = {r.name: read_stack(body, r) for r in t.rows}
+    return out
+
+
+def test_raises_only_stackable_items(tmp_path):
+    game = build_game(tmp_path)
+    changes = plan_stacks(find_item_tables(game), 999)
+    assert [len(c.changed) for c in changes] == [2, 2]
+    apply(changes, BackupStore(tmp_path / 'b', game))
+    assert stacks(game) == {
+        '0009': {'Arrow': 999, 'Sword': 1, 'Apple': 999, 'Gold': 9 * 10 ** 18},
+        'dlc/dlc_01/0008': {'Arrow': 999, 'Shield': 1, 'Herb': 999},
+    }
+    for group in ('0009', 'dlc/dlc_01/0008'):
+        assert checksum_file(game / group / '0.paz') == read_pamt(game / group).paz[0].checksum
+
+
+def test_never_lowers(tmp_path):
+    game = build_game(tmp_path)
+    changes = plan_stacks(find_item_tables(game), 60)
+    assert [sorted(c.changed) for c in changes] == [['Apple'], ['Herb']]
+
+
+def test_rejects_bad_size(tmp_path):
+    with pytest.raises(ValueError):
+        plan_stacks(find_item_tables(build_game(tmp_path)), 1)
+
+
+def test_cli_stack_and_config(tmp_path, monkeypatch):
+    game = build_game(tmp_path)
+    monkeypatch.setattr(cli, 'is_game_running', lambda: False)
+    common = ['--game', str(game), '--backup-dir', str(tmp_path / 'b')]
+    assert cli.main(common + ['stack', '200', '-y']) == 0
+    assert stacks(game)['0009']['Arrow'] == 200
+    cfg = tmp_path / 'c.json'
+    cfg.write_text(json.dumps({'Character': {'max': 999}, 'item_stack_size': 999}), encoding='utf-8')
+    assert cli.main(common + ['apply', str(cfg), '-y']) == 0
+    assert stacks(game)['dlc/dlc_01/0008']['Herb'] == 999  # inventory and items in the same .paz
+    assert cli.main(common + ['restore', '-y']) == 0
+    assert stacks(game)['0009']['Arrow'] == 100

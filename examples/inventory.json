@@ -1,5 +1,6 @@
-{
-  "_comment": "Vanilla values from game version 2.06, except the bag. In game: size = start + expansions bought, capped at max. Delete lines you don't want to change, then run: crimson-bag apply examples/inventory.json",
+﻿{
+  "_comment": "Vanilla values from game version 2.06, except the bag (600/999) and item stacks (999). In game: size = start + expansions bought, capped at max. Delete lines you don't want to change, then run: crimson-bag apply examples/inventory.json",
+  "item_stack_size": 999,
   "Character": {"start": 600, "max": 999},
   "Money": {"start": 20, "max": 240},
   "PearlUser": {"start": 20, "max": 240},

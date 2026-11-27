@@ -1,4 +1,4 @@
-"""JSON config of slot limits: read it into a patch request, or dump the game's values.
+﻿"""JSON config of slot limits: read it into a patch request, or dump the game's values.
 
 Format: inventory name -> {"start": N, "max": N}. Either field may be left
 out to keep the game's value. Keys starting with "_" are ignored, so notes
@@ -7,21 +7,40 @@ can go in "_comment".
     {
       "_comment": "bag size = start + expansions bought, capped at max",
       "Character": {"start": 600, "max": 999},
-      "CampWareHouse": {"max": 2000}
+      "CampWareHouse": {"max": 2000},
+      "item_stack_size": 999
     }
+
+"item_stack_size" raises every stackable item below it to that size
+(see items.py).
 """
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from .game import InventoryTable, decode_entry
 from .patcher import Request
 from .tables import LIMIT, read_limits
 
 
+STACK_KEY = 'item_stack_size'
+
+
+@dataclass
+class Config:
+    inventories: Request
+    item_stack_size: Optional[int] = None
+
+
 def load_request(path: Path) -> Request:
+    """Read only the inventory part of a config file."""
+    return load_config(path).inventories
+
+
+def load_config(path: Path) -> Config:
     """Read a config file. Raises ValueError with a readable message if invalid."""
     try:
         data = json.loads(Path(path).read_text(encoding='utf-8-sig'))
@@ -30,6 +49,9 @@ def load_request(path: Path) -> Request:
     if not isinstance(data, dict):
         raise ValueError(f'{path}: expected an object of inventory names')
     request: Request = {}
+    stack = data.pop(STACK_KEY, None)
+    if stack is not None and (not isinstance(stack, int) or isinstance(stack, bool) or stack < 2):
+        raise ValueError(f'{path}: {STACK_KEY} must be a whole number of at least 2')
     for name, value in data.items():
         if name.startswith('_'):
             continue
@@ -39,9 +61,9 @@ def load_request(path: Path) -> Request:
             if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= LIMIT:
                 raise ValueError(f'{path}: {name}.{field} must be a whole number from 1 to {LIMIT}')
         request[name] = (value.get('start'), value.get('max'))
-    if not request:
-        raise ValueError(f'{path}: no inventories listed')
-    return request
+    if not request and stack is None:
+        raise ValueError(f'{path}: nothing to change')
+    return Config(request, stack)
 
 
 def current_values(tables: List[InventoryTable]) -> Dict[str, Dict[str, int]]:
