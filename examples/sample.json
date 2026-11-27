@@ -1,0 +1,20 @@
+{
+  "_comment": "Sample config showing every option. Run: crimson-bag apply examples/sample.json. Delete anything you don't want to change.",
+
+  "_inventories": "Slot limits per inventory: in game, size = start + expansions bought, capped at max. Leave out start or max to keep the game's value.",
+  "Character": {"start": 600, "max": 999},
+  "CampWareHouse": {"max": 2000},
+  "Wagon": {"start": 12},
+
+  "_stacks": "item_stack_size raises every stackable item below it. item_stacks sets exact values per item and wins.",
+  "item_stack_size": 999,
+  "item_stacks": {"Arrow": 5000, "Apple": 200},
+
+  "_durability": "item_durability raises gear durability below it (vanilla: weapons 100, shields and tools 50, plate armor 40, fabric armor 25). item_durabilities sets exact values per item and wins.",
+  "item_durability": 1000,
+  "item_durabilities": {"Equip_Pickaxe": 5000},
+
+  "_cooldowns": "item_cooldown_seconds lowers every item cooldown above it (0 means effectively none). item_cooldowns sets exact seconds per item and wins.",
+  "item_cooldown_seconds": 1,
+  "item_cooldowns": {"Tarif_Necklace": 60}
+}

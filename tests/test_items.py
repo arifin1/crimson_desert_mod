@@ -1,4 +1,4 @@
-import json
+﻿import json
 
 import pytest
 
@@ -26,7 +26,7 @@ def test_raises_only_stackable_items(tmp_path):
     assert [len(c.changed) for c in changes] == [2, 2]
     apply(changes, BackupStore(tmp_path / 'b', game))
     assert stacks(game) == {
-        '0009': {'Arrow': 999, 'Sword': 1, 'Apple': 999, 'Gold': 9 * 10 ** 18},
+        '0009': {'Arrow': 999, 'Sword': 1, 'Apple': 999, 'Gold': 9 * 10 ** 18, 'Necklace': 1, 'Plate_Helm': 1},
         'dlc/dlc_01/0008': {'Arrow': 999, 'Shield': 1, 'Herb': 999},
     }
     for group in ('0009', 'dlc/dlc_01/0008'):
@@ -44,14 +44,14 @@ def test_per_item_stacks_win(tmp_path):
     changes = plan_stacks(find_item_tables(game), 999, {'arrow': 5000, 'Sword': 3})
     apply(changes, BackupStore(tmp_path / 'b', game))
     s = stacks(game)
-    assert s['0009'] == {'Arrow': 5000, 'Sword': 3, 'Apple': 999, 'Gold': 9 * 10 ** 18}
+    assert s['0009'] == {'Arrow': 5000, 'Sword': 3, 'Apple': 999, 'Gold': 9 * 10 ** 18, 'Necklace': 1, 'Plate_Helm': 1}
     assert s['dlc/dlc_01/0008']['Arrow'] == 5000
 
 
 def test_per_item_only_and_unknown(tmp_path):
     game = build_game(tmp_path)
     changes = plan_stacks(find_item_tables(game), per_item={'Herb': 40})
-    assert [c.changed for c in changes] == [{}, {'Herb': 5}]
+    assert [c.changed for c in changes] == [{}, {'Herb': ['stack 5 -> 40']}]
     with pytest.raises(ValueError, match='unknown item'):
         plan_stacks(find_item_tables(game), per_item={'Nope': 4})
 

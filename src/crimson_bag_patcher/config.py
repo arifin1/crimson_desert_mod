@@ -1,18 +1,23 @@
-﻿"""JSON config of slot limits: read it into a patch request, or dump the game's values.
+﻿"""JSON config: read it into patch requests, or dump the game's current values.
 
-Format: inventory name -> {"start": N, "max": N}. Either field may be left
-out to keep the game's value. Keys starting with "_" are ignored, so notes
-can go in "_comment".
+Inventory entries are `name -> {"start": N, "max": N}` (either field may be
+left out to keep the game's value). Item settings use these keys:
+
+    item_stack_size        raise every stackable item below N to N
+    item_stacks            exact stack size per item, e.g. {"Arrow": 5000}
+    item_durability        raise every gear durability below N to N
+    item_durabilities      exact durability per item
+    item_cooldown_seconds  lower every item cooldown above N seconds to N
+    item_cooldowns         exact cooldown in seconds per item
+
+Keys starting with "_" are ignored, so notes can go in "_comment".
 
     {
-      "_comment": "bag size = start + expansions bought, capped at max",
       "Character": {"start": 600, "max": 999},
-      "CampWareHouse": {"max": 2000},
-      "item_stack_size": 999
+      "item_stack_size": 999,
+      "item_durability": 1000,
+      "item_cooldown_seconds": 1
     }
-
-"item_stack_size" raises every stackable item below it to that size, and
-"item_stacks" sets exact sizes per item, e.g. {"Arrow": 5000} (see items.py).
 """
 from __future__ import annotations
 
@@ -22,19 +27,50 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from .game import InventoryTable, decode_entry
+from .items import ItemRequest
 from .patcher import Request
 from .tables import LIMIT, read_limits
 
-
 STACK_KEY = 'item_stack_size'
 ITEMS_KEY = 'item_stacks'
+DURABILITY_KEY = 'item_durability'
+DURABILITIES_KEY = 'item_durabilities'
+COOLDOWN_KEY = 'item_cooldown_seconds'
+COOLDOWNS_KEY = 'item_cooldowns'
 
 
 @dataclass
 class Config:
     inventories: Request
-    item_stack_size: Optional[int] = None
-    item_stacks: Dict[str, int] = field(default_factory=dict)
+    items: ItemRequest = field(default_factory=ItemRequest)
+
+    # Shortcuts kept for callers of the first version.
+    @property
+    def item_stack_size(self) -> Optional[int]:
+        return self.items.stack_size
+
+    @property
+    def item_stacks(self) -> Dict[str, int]:
+        return self.items.stacks
+
+
+def _whole(path, key, value, low):
+    if not isinstance(value, int) or isinstance(value, bool) or value < low:
+        raise ValueError(f'{path}: {key} must be a whole number of at least {low}')
+    return value
+
+
+def _seconds(path, key, value):
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
+        raise ValueError(f'{path}: {key} must be a number of seconds (0 or more)')
+    return float(value)
+
+
+def _per_item(path, data, key, check):
+    value = data.pop(key, None) or {}
+    if not isinstance(value, dict):
+        raise ValueError(f'{path}: {key} must be like {{"Arrow": 5000}}')
+    return {name: check(path, f'{key}.{name}', v) for name, v in value.items()}
 
 
 def load_request(path: Path) -> Request:
@@ -49,29 +85,34 @@ def load_config(path: Path) -> Config:
     except json.JSONDecodeError as e:
         raise ValueError(f'{path}: not valid JSON ({e})') from None
     if not isinstance(data, dict):
-        raise ValueError(f'{path}: expected an object of inventory names')
+        raise ValueError(f'{path}: expected a JSON object')
+
+    items = ItemRequest()
+    if data.get(STACK_KEY) is not None:
+        items.stack_size = _whole(path, STACK_KEY, data.pop(STACK_KEY), 2)
+    if data.get(DURABILITY_KEY) is not None:
+        items.durability = _whole(path, DURABILITY_KEY, data.pop(DURABILITY_KEY), 1)
+    if data.get(COOLDOWN_KEY) is not None:
+        items.cooldown_seconds = _seconds(path, COOLDOWN_KEY, data.pop(COOLDOWN_KEY))
+    items.stacks = _per_item(path, data, ITEMS_KEY, lambda p, k, v: _whole(p, k, v, 1))
+    items.durabilities = _per_item(path, data, DURABILITIES_KEY, lambda p, k, v: _whole(p, k, v, 1))
+    items.cooldowns = _per_item(path, data, COOLDOWNS_KEY, _seconds)
+    for key in (STACK_KEY, DURABILITY_KEY, COOLDOWN_KEY):
+        data.pop(key, None)  # explicit nulls
+
     request: Request = {}
-    stack = data.pop(STACK_KEY, None)
-    if stack is not None and (not isinstance(stack, int) or isinstance(stack, bool) or stack < 2):
-        raise ValueError(f'{path}: {STACK_KEY} must be a whole number of at least 2')
-    per_item = data.pop(ITEMS_KEY, None) or {}
-    if not isinstance(per_item, dict):
-        raise ValueError(f'{path}: {ITEMS_KEY} must be like {{"Arrow": 5000}}')
-    for name, n in per_item.items():
-        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
-            raise ValueError(f'{path}: {ITEMS_KEY}.{name} must be a whole number of at least 1')
     for name, value in data.items():
         if name.startswith('_'):
             continue
         if not isinstance(value, dict) or not set(value) <= {'start', 'max'} or not value:
             raise ValueError(f'{path}: {name!r} must be like {{"start": 600, "max": 999}}')
-        for field, n in value.items():
+        for fname, n in value.items():
             if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= LIMIT:
-                raise ValueError(f'{path}: {name}.{field} must be a whole number from 1 to {LIMIT}')
+                raise ValueError(f'{path}: {name}.{fname} must be a whole number from 1 to {LIMIT}')
         request[name] = (value.get('start'), value.get('max'))
-    if not request and stack is None and not per_item:
+    if not request and items.empty():
         raise ValueError(f'{path}: nothing to change')
-    return Config(request, stack, per_item)
+    return Config(request, items)
 
 
 def current_values(tables: List[InventoryTable]) -> Dict[str, Dict[str, int]]:
@@ -85,14 +126,26 @@ def current_values(tables: List[InventoryTable]) -> Dict[str, Dict[str, int]]:
     return out
 
 
-def dump(tables: List[InventoryTable], path: Path, item_stacks: Optional[Dict[str, int]] = None) -> None:
+def dump(tables: List[InventoryTable], path: Path, item_values: Optional[Dict[str, Dict[str, float]]] = None) -> None:
     """Write the game's current values as an editable config file.
 
-    `item_stacks` (item name -> stack size) is added under "item_stacks"
-    when given."""
-    data = {'_comment': 'Slot limits per inventory. In game: size = start + expansions bought, capped at max. '
-                        'Remove entries you do not want to change, then run: crimson-bag apply <this file>'}
+    `item_values` (item name -> {"stack", "durability", "cooldown_seconds"},
+    from items.current_values) adds the per-item maps when given. A plain
+    {name: stack} map is accepted too."""
+    data: dict = {'_comment': 'Inventory slot limits (size = start + expansions bought, capped at max) and item values. '
+                              'Remove entries you do not want to change, then run: crimson-bag apply <this file>'}
     data.update(current_values(tables))
-    if item_stacks is not None:
-        data[ITEMS_KEY] = item_stacks
+    if item_values is not None:
+        stacks, durs, cools = {}, {}, {}
+        for name, v in item_values.items():
+            if not isinstance(v, dict):
+                v = {'stack': v}
+            stacks[name] = v['stack']
+            if 'durability' in v:
+                durs[name] = v['durability']
+            if 'cooldown_seconds' in v:
+                cools[name] = v['cooldown_seconds']
+        data[ITEMS_KEY] = stacks
+        data[DURABILITIES_KEY] = durs
+        data[COOLDOWNS_KEY] = cools
     Path(path).write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')

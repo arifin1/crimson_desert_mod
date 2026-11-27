@@ -28,13 +28,23 @@ def build_inventory(rows: List[Tuple[int, str, int, int]]) -> Tuple[bytes, bytes
     return bytes(header), bytes(body)
 
 
-def build_items(rows: List[Tuple[int, str, int]]) -> Tuple[bytes, bytes]:
-    """Return (header, body) for iteminfo rows of (key, name, stack size)."""
+def build_items(rows) -> Tuple[bytes, bytes]:
+    """Return (header, body) for iteminfo rows of
+    (key, name, stack size[, durability or None[, cooldown ms]])."""
     body, header = bytearray(), bytearray(struct.pack('<H', len(rows)))
-    for i, (key, name, stack) in enumerate(rows):
+    for i, row in enumerate(rows):
+        key, name, stack = row[:3]
+        durability = row[3] if len(row) > 3 else None
+        cooldown = row[4] if len(row) > 4 else 0
         rec = bytearray(struct.pack('<II', key, i)) + b'\x00\xff\xff' + struct.pack('<Q', stack)
         varied = random.Random(key).randbytes(200)
-        rec += varied + (b'item-' + name.encode()) * 10 + varied[:100]
+        rec += varied + (b'item-' + name.encode()) * 10
+        if durability is not None:  # same layout as the real maxEndurance block + repair list
+            rec += b'\x01' + struct.pack('<HQ', durability, 40000) + b'\0\0' + struct.pack('<I', 1)
+            rec += struct.pack('<IQ', 0x0F4242, 2000) + bytes(9)
+        rec += b'\x01' + struct.pack('<QQQ', cooldown, cooldown, cooldown) + b'\0\0'
+        rec += struct.pack('<IHH', 2, 0x46F7, 0x476C) + bytes(4)
+        rec += varied[:100]
         header += struct.pack('<II', key, len(name)) + name.encode() + struct.pack('<II', len(body), len(rec))
         body += rec
     return bytes(header), bytes(body)
@@ -100,7 +110,9 @@ def build_game(root: Path) -> Path:
         (TABLE_DIR, 'inventory', 1, base_h),
         (TABLE_DIR, 'zzz_after', 2, b'more data after the table ' * 300),
     ])
-    items_h, items_b = build_items([(50001, 'Arrow', 100), (10, 'Sword', 1), (11, 'Apple', 50), (12, 'Gold', 9 * 10 ** 18)])
+    items_h, items_b = build_items([(50001, 'Arrow', 100), (10, 'Sword', 1, 100), (11, 'Apple', 50, None, 1000),
+                                    (12, 'Gold', 9 * 10 ** 18), (15, 'Necklace', 1, None, 1800000),
+                                    (16, 'Plate_Helm', 1, 40)])
     build_group(game / '0009', [
         (TABLE_DIR, 'iteminfo', 0, items_b),
         (TABLE_DIR, 'iteminfo', 1, items_h),
