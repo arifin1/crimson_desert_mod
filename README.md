@@ -11,7 +11,7 @@ The game normally caps the character bag at 240 slots. With this tool you can se
 You need Python 3.10 or newer.
 
 ```
-pip install git+https://github.com/<you>/crimson-bag-patcher
+pip install git+https://github.com/arifin1/crimson_desert_mod
 ```
 
 You can also clone the repository and run `pip install .` inside it.
