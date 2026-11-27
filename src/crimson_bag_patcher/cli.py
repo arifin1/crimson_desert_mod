@@ -1,4 +1,4 @@
-"""Command line: `crimson-bag status | patch | restore`."""
+"""Command line: `crimson-bag status | patch | apply | dump | restore`."""
 from __future__ import annotations
 
 import argparse
@@ -9,10 +9,10 @@ from typing import List, Optional
 
 from . import __version__
 from .backup import BackupStore, default_backup_dir
-from .game import find_game_dir, find_inventory_tables, is_game_running
+from .config import dump, load_request
+from .game import decode_entry, find_game_dir, find_inventory_tables, is_game_running
 from .patcher import apply, plan
 from .tables import LIMIT, read_limits
-from .game import decode_entry
 
 
 def _slot_count(text: str) -> int:
@@ -55,6 +55,13 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument('--max', type=_slot_count, dest='maximum', help='maximum slot count')
     s.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
 
+    s = sub.add_parser('apply', help='set slot limits from a JSON config (backs up first)')
+    s.add_argument('config', type=Path, help='JSON file: {"Character": {"start": 600, "max": 999}, ...}')
+    s.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
+
+    s = sub.add_parser('dump', help="write the game's current limits to an editable JSON config")
+    s.add_argument('-o', '--output', type=Path, default=Path('inventory.json'), help='file to write (default: inventory.json)')
+
     s = sub.add_parser('restore', help='put the original game files back')
     s.add_argument('--force', action='store_true', help='restore even if the game was updated since the backup')
     s.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
@@ -88,6 +95,30 @@ def _status(game: Path, inventory: str, show_all: bool) -> int:
     return 0
 
 
+def _patch(game: Path, store: BackupStore, request, yes: bool) -> int:
+    try:
+        changes = plan(find_inventory_tables(game), request)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
+    for c in changes:
+        for r in c.rows:
+            mark = '' if r.old != r.new else '  (unchanged)'
+            print(f'  {c.table.location}/{c.table.name} {r.row.name}: '
+                  f'start {r.old.start} -> {r.new.start}, max {r.old.max} -> {r.new.max}{mark}')
+    if not any(c.needed for c in changes):
+        print('Already set; nothing to do.')
+        return 0
+    print(f'Backups go to {store.root}')
+    if not yes and not _confirm('Patch the game files?'):
+        print('Cancelled.')
+        return 1
+    for paz in apply(changes, store, _Progress()):
+        print(f'  patched {paz}')
+    print('Done. Steam "Verify integrity of game files" or `crimson-bag restore` undoes it.')
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -101,33 +132,28 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == 'status':
         return _status(game, args.inventory, args.all)
 
+    if args.command == 'dump':
+        dump(find_inventory_tables(game), args.output)
+        print(f'Wrote {args.output}. Edit it, then run: crimson-bag apply {args.output}')
+        return 0
+
     if is_game_running():
         print('Close Crimson Desert first.', file=sys.stderr)
         return 1
 
-    if args.command == 'patch':
-        if args.start is None and args.maximum is None:
-            print('Give --start and/or --max.', file=sys.stderr)
-            return 2
-        try:
-            changes = plan(find_inventory_tables(game), args.inventory, args.start, args.maximum)
-        except ValueError as e:
-            print(e, file=sys.stderr)
-            return 1
-        for c in changes:
-            print(f'  {c.table.location}/{c.table.name} {c.row.name}: '
-                  f'start {c.old.start} -> {c.new.start}, max {c.old.max} -> {c.new.max}')
-        if not any(c.needed for c in changes):
-            print('Already set; nothing to do.')
-            return 0
-        print(f'Backups go to {store.root}')
-        if not args.yes and not _confirm('Patch the game files?'):
-            print('Cancelled.')
-            return 1
-        for paz in apply(changes, store, _Progress()):
-            print(f'  patched {paz}')
-        print('Done. Steam "Verify integrity of game files" or `crimson-bag restore` undoes it.')
-        return 0
+    if args.command in ('patch', 'apply'):
+        if args.command == 'patch':
+            if args.start is None and args.maximum is None:
+                print('Give --start and/or --max.', file=sys.stderr)
+                return 2
+            request = {args.inventory: (args.start, args.maximum)}
+        else:
+            try:
+                request = load_request(args.config)
+            except (OSError, ValueError) as e:
+                print(e, file=sys.stderr)
+                return 1
+        return _patch(game, store, request, args.yes)
 
     if args.command == 'restore':
         entries = store.entries()

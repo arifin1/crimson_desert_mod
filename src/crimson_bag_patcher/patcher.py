@@ -26,45 +26,64 @@ Progress = Optional[Callable[[str, int, int], None]]
 FORGE_SEARCH = 64 << 20  # look for padding within 64 MiB after the edit
 
 
+#: Requested values per inventory name: (start, max); None keeps the current value.
+Request = Dict[str, Tuple[Optional[int], Optional[int]]]
+
+
 @dataclass
-class PlannedChange:
-    table: InventoryTable
+class RowChange:
     row: Row
     old: SlotLimits
     new: SlotLimits
+
+
+@dataclass
+class PlannedChange:
+    """Everything that changes in one table, re-encoded as a single block."""
+    table: InventoryTable
+    rows: List[RowChange]
     new_stored: bytes  # replacement for the entry's stored bytes
 
     @property
     def needed(self) -> bool:
-        return self.old != self.new
+        return any(r.old != r.new for r in self.rows)
 
 
-def plan(tables: List[InventoryTable], inventory: str,
-         start: Optional[int] = None, maximum: Optional[int] = None) -> List[PlannedChange]:
-    """Work out the change for every table containing `inventory`.
+def plan(tables: List[InventoryTable], request: Request) -> List[PlannedChange]:
+    """Work out the changes for every table containing a requested inventory.
 
-    A value left as None keeps that table's current value. Raises ValueError
-    for bad values or if no table has the inventory.
+    Names are case-insensitive. Raises ValueError for bad values or for a
+    name no table has.
     """
+    known = {r.name.lower() for t in tables for r in t.rows}
+    unknown = [n for n in request if n.lower() not in known]
+    if unknown:
+        names = sorted({r.name for t in tables for r in t.rows})
+        raise ValueError(f'unknown inventory {", ".join(map(repr, unknown))}; choose from: {", ".join(names)}')
     changes = []
     for table in tables:
-        row = table.row(inventory)
-        if row is None:
-            continue
         body = bytearray(decode_entry(table.body))
-        old = read_limits(body, row)
-        new = SlotLimits(old.start if start is None else start, old.max if maximum is None else maximum)
-        write_limits(body, row, new)  # validates the values
-        if not table.body.compressed:
-            stored = bytes(body)
-        elif new == old:
+        rows = []
+        for name, (start, maximum) in request.items():
+            row = table.row(name)
+            if row is None:
+                continue
+            old = read_limits(body, row)
+            new = SlotLimits(old.start if start is None else start, old.max if maximum is None else maximum)
+            try:
+                write_limits(body, row, new)  # validates the values
+            except ValueError as e:
+                raise ValueError(f'{row.name}: {e}') from None
+            rows.append(RowChange(row, old, new))
+        if not rows:
+            continue
+        if not any(r.old != r.new for r in rows):
             stored = read_entry(table.body)
+        elif not table.body.compressed:
+            stored = bytes(body)
         else:
             stored = fit_to_size(bytes(body), table.body.stored_size)
-        changes.append(PlannedChange(table, row, old, new, stored))
-    if not changes:
-        names = sorted({r.name for t in tables for r in t.rows})
-        raise ValueError(f'no inventory named {inventory!r}; choose from: {", ".join(names)}')
+        changes.append(PlannedChange(table, rows, stored))
     return changes
 
 

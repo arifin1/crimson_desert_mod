@@ -40,6 +40,27 @@ crimson-bag restore                        # put the original files back
 
 You can also run the tool with `python -m crimson_bag_patcher …`.
 
+### JSON config
+
+To set several inventories at once, put them in a JSON file:
+
+```json
+{
+  "Character": {"start": 600, "max": 999},
+  "CampWareHouse": {"max": 2000},
+  "Wagon": {"start": 12}
+}
+```
+
+```
+crimson-bag dump -o inventory.json     # write your current values to edit
+crimson-bag apply inventory.json       # apply every inventory in the file
+```
+
+- **Fields:** each entry takes `start`, `max` or both. A field you leave out keeps the game's value.
+- **Comments:** keys starting with `_` are ignored, so you can put notes in a `_comment` key.
+- **Example:** [examples/inventory.json](examples/inventory.json) lists every inventory with its vanilla value, except the bag, which is set to 600/999.
+
 ### How big will my bag be?
 
 In game, bag size = **start + expansions you've bought**, up to **max**. The expansions are stored in your save. For example, with `--start 600 --max 999` and 190 expansions bought, the bag holds 790 slots.
@@ -73,6 +94,7 @@ The tests build a tiny fake game install, so they don't need the real game.
 | `checksum.py` | PaChecksum, the inverse mix and the forging of the padding block |
 | `pamt.py` | Reads the `.pamt` archive index (2.06 layout) |
 | `lz4fit.py` | Re-encodes an LZ4 block to an exact size |
+| `config.py` | Reads JSON configs and dumps the current values |
 | `tables.py` | Static-info header parsing, and reading and writing slot limits |
 | `game.py` | Finds the game, its archive groups and the inventory tables |
 | `backup.py` | Keeps SHA-256-verified backups, plus restore |

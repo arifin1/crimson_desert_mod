@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 
 from crimson_bag_patcher import cli
 from crimson_bag_patcher.backup import BackupStore
@@ -28,7 +28,7 @@ def test_patch_both_tables_and_keep_checksums(tmp_path):
     before = snapshot(game)
     store = BackupStore(tmp_path / 'backups', game)
 
-    changes = plan(find_inventory_tables(game), 'Character', 600, 999)
+    changes = plan(find_inventory_tables(game), {'Character': (600, 999)})
     assert len(changes) == 2
     patched = apply(changes, store)
     assert len(patched) == 2
@@ -52,9 +52,9 @@ def test_patch_both_tables_and_keep_checksums(tmp_path):
 def test_only_start_or_only_max(tmp_path):
     game = build_game(tmp_path)
     store = BackupStore(tmp_path / 'b', game)
-    apply(plan(find_inventory_tables(game), 'Character', maximum=500), store)
+    apply(plan(find_inventory_tables(game), {'Character': (None, 500)}), store)
     assert limits(game)['0008'] == SlotLimits(50, 500)
-    apply(plan(find_inventory_tables(game), 'character', start=300), store)  # name is case-insensitive
+    apply(plan(find_inventory_tables(game), {'character': (300, None)}), store)  # name is case-insensitive
     assert limits(game)['0008'] == SlotLimits(300, 500)
     # backups still hold the true originals after two patches
     store.restore_all()
@@ -63,7 +63,7 @@ def test_only_start_or_only_max(tmp_path):
 
 def test_other_inventory(tmp_path):
     game = build_game(tmp_path)
-    apply(plan(find_inventory_tables(game), 'CampWareHouse', 1000, 1000), BackupStore(tmp_path / 'b', game))
+    apply(plan(find_inventory_tables(game), {'CampWareHouse': (1000, 1000)}), BackupStore(tmp_path / 'b', game))
     assert limits(game, 'CampWareHouse') == {'0008': SlotLimits(1000, 1000)}
     assert limits(game)['0008'] == SlotLimits(50, 240)
 
@@ -72,9 +72,9 @@ def test_bad_requests(tmp_path):
     game = build_game(tmp_path)
     tables = find_inventory_tables(game)
     with pytest.raises(ValueError, match='start cannot be larger'):
-        plan(tables, 'Character', start=300)  # current max is 240
-    with pytest.raises(ValueError, match='no inventory named'):
-        plan(tables, 'Nope', 10, 10)
+        plan(tables, {'Character': (300, None)})  # current max is 240
+    with pytest.raises(ValueError, match='unknown inventory'):
+        plan(tables, {'Nope': (10, 10)})
 
 
 def test_cli_patch_status_restore(tmp_path, capsys, monkeypatch):
