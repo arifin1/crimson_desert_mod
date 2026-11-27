@@ -1,4 +1,4 @@
-﻿"""Command line: `crimson-bag status | patch | apply | dump | restore`."""
+﻿"""Command line: `crimson-bag status | patch | apply | stack | durability | cooldown | dump | revert`."""
 from __future__ import annotations
 
 import argparse
@@ -74,10 +74,11 @@ def _parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser('dump', help="write the game's current limits to an editable JSON config")
     s.add_argument('-o', '--output', type=Path, default=Path('inventory.json'), help='file to write (default: inventory.json)')
-    s.add_argument('--items', action='store_true', help='also write every item''s stack size, durability and cooldown')
+    s.add_argument('--items', action='store_true', help="also write every item's stack size, durability and cooldown")
 
-    s = sub.add_parser('restore', help='put the original game files back')
-    s.add_argument('--force', action='store_true', help='restore even if the game was updated since the backup')
+    s = sub.add_parser('revert', aliases=['restore'], help='undo every change: put the original game files back')
+    s.add_argument('--list', action='store_true', help='only show what would be put back')
+    s.add_argument('--force', action='store_true', help='revert even if the game was updated since the backup')
     s.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
     return p
 
@@ -134,7 +135,7 @@ def _patch(game: Path, store: BackupStore, request, items: ItemRequest, yes: boo
         return 1
     for paz in apply(changes, store, _Progress()):
         print(f'  patched {paz}')
-    print('Done. Steam "Verify integrity of game files" or `crimson-bag restore` undoes it.')
+    print('Done. `crimson-bag revert` (or Steam "Verify integrity of game files") undoes it.')
     return 0
 
 
@@ -157,7 +158,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f'Wrote {args.output}. Edit it, then run: crimson-bag apply {args.output}')
         return 0
 
-    if is_game_running():
+    listing_only = args.command in ('revert', 'restore') and args.list
+    if not listing_only and is_game_running():
         print('Close Crimson Desert first.', file=sys.stderr)
         return 1
 
@@ -183,10 +185,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             request, items = config.inventories, config.items
         return _patch(game, store, request, items, args.yes)
 
-    if args.command == 'restore':
+    if args.command in ('revert', 'restore'):
         entries = store.entries()
         if not entries:
             print('No backups found.')
+            return 1
+        if args.list:
+            print(f'Backups in {store.root}:')
+            for r in store.restore_all(force=args.force, dry_run=True):
+                print(f'  {r.path}: {r.status}')
+            return 0
             return 1
         if not args.yes and not _confirm(f'Restore {len(entries)} file(s) from {store.root}?'):
             print('Cancelled.')

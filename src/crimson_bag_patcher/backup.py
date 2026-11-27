@@ -35,7 +35,7 @@ def sha256_file(path: Path) -> str:
 @dataclass
 class RestoreResult:
     path: str
-    status: str  # "restored", "unchanged", "skipped: <reason>"
+    status: str  # "restored", "would restore", "unchanged", "skipped: <reason>"
 
 
 class BackupStore:
@@ -88,11 +88,12 @@ class BackupStore:
     def entries(self) -> Dict[str, dict]:
         return self._load()
 
-    def restore_all(self, force: bool = False) -> List[RestoreResult]:
+    def restore_all(self, force: bool = False, dry_run: bool = False) -> List[RestoreResult]:
         """Copy every backup back into the game folder.
 
         A backup is skipped if the group's 0.pamt changed since it was taken
-        (a game update), unless `force` is set.
+        (a game update), unless `force` is set. With `dry_run`, nothing is
+        copied and the would-be result is reported as "would restore".
         """
         results = []
         for rel, info in self._load().items():
@@ -105,6 +106,9 @@ class BackupStore:
                 continue
             if dst.is_file() and sha256_file(dst) == info['sha256']:
                 results.append(RestoreResult(rel, 'unchanged'))
+                continue
+            if dry_run:
+                results.append(RestoreResult(rel, 'would restore'))
                 continue
             shutil.copy2(src, dst)
             results.append(RestoreResult(rel, 'restored'))

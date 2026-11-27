@@ -28,7 +28,7 @@ Close the game first, then edit [examples/sample.json](examples/sample.json) and
 crimson-bag apply examples/sample.json
 ```
 
-The tool lists every change, asks for confirmation, backs up the files it will touch, and patches them. Start the game afterwards.
+The tool lists every change, asks for confirmation, backs up the files it will touch, and patches them. Start the game afterwards. To undo everything, run `crimson-bag revert`.
 
 ## Commands
 
@@ -43,7 +43,8 @@ crimson-bag cooldown 0                     # no item cooldown longer than 0 seco
 crimson-bag apply my.json                  # apply everything in a JSON config
 crimson-bag dump -o my.json                # write current inventory values to edit
 crimson-bag dump --items -o all.json       # also every item's stack, durability and cooldown
-crimson-bag restore                        # put the original files back
+crimson-bag revert                         # undo everything: put the original files back
+crimson-bag revert --list                  # show what revert would put back, change nothing
 ```
 
 | Option | Meaning |
@@ -94,9 +95,18 @@ You can also run the tool with `python -m crimson_bag_patcher ...`.
 
 In game, bag size = **start + expansions you've bought**, up to **max**. The expansions are stored in your save. For example, with `--start 600 --max 999` and 190 expansions bought, the bag holds 790 slots.
 
-### Undo
+### Revert
 
-Run `crimson-bag restore`. Steam's *Verify integrity of game files* also undoes every change.
+```
+crimson-bag revert --list    # see what would be put back (works while the game runs)
+crimson-bag revert           # undo every change
+```
+
+- **What it does:** copies the original archives back from the backups the tool made before its first patch. Each backup is checked against its SHA-256 first.
+- **Backup location:** `%LOCALAPPDATA%\crimson-bag-patcher\backups`, or the folder given with `--backup-dir`.
+- **After a game update:** a backup that no longer matches the game's index is skipped, because the update already replaced the file. `--force` restores it anyway.
+- **Old name:** `restore` still works and does the same thing.
+- **Without the tool:** Steam's *Verify integrity of game files* also undoes every change.
 
 A game update will usually undo the changes too; run `apply` again afterwards.
 
