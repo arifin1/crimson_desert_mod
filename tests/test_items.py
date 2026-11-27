@@ -39,6 +39,37 @@ def test_never_lowers(tmp_path):
     assert [sorted(c.changed) for c in changes] == [['Apple'], ['Herb']]
 
 
+def test_per_item_stacks_win(tmp_path):
+    game = build_game(tmp_path)
+    changes = plan_stacks(find_item_tables(game), 999, {'arrow': 5000, 'Sword': 3})
+    apply(changes, BackupStore(tmp_path / 'b', game))
+    s = stacks(game)
+    assert s['0009'] == {'Arrow': 5000, 'Sword': 3, 'Apple': 999, 'Gold': 9 * 10 ** 18}
+    assert s['dlc/dlc_01/0008']['Arrow'] == 5000
+
+
+def test_per_item_only_and_unknown(tmp_path):
+    game = build_game(tmp_path)
+    changes = plan_stacks(find_item_tables(game), per_item={'Herb': 40})
+    assert [c.changed for c in changes] == [{}, {'Herb': 5}]
+    with pytest.raises(ValueError, match='unknown item'):
+        plan_stacks(find_item_tables(game), per_item={'Nope': 4})
+
+
+def test_cli_dump_items_round_trip(tmp_path, monkeypatch):
+    game = build_game(tmp_path)
+    monkeypatch.setattr(cli, 'is_game_running', lambda: False)
+    common = ['--game', str(game), '--backup-dir', str(tmp_path / 'b')]
+    out = tmp_path / 'all.json'
+    assert cli.main(common + ['dump', '--items', '-o', str(out)]) == 0
+    data = json.loads(out.read_text(encoding='utf-8'))
+    assert data['item_stacks']['Herb'] == 5 and data['item_stacks']['Arrow'] == 100
+    data['item_stacks']['Herb'] = 77
+    out.write_text(json.dumps(data), encoding='utf-8')
+    assert cli.main(common + ['apply', str(out), '-y']) == 0
+    assert stacks(game)['dlc/dlc_01/0008']['Herb'] == 77
+
+
 def test_rejects_bad_size(tmp_path):
     with pytest.raises(ValueError):
         plan_stacks(find_item_tables(build_game(tmp_path)), 1)

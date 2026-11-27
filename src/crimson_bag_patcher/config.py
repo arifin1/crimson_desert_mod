@@ -11,13 +11,13 @@ can go in "_comment".
       "item_stack_size": 999
     }
 
-"item_stack_size" raises every stackable item below it to that size
-(see items.py).
+"item_stack_size" raises every stackable item below it to that size, and
+"item_stacks" sets exact sizes per item, e.g. {"Arrow": 5000} (see items.py).
 """
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -27,12 +27,14 @@ from .tables import LIMIT, read_limits
 
 
 STACK_KEY = 'item_stack_size'
+ITEMS_KEY = 'item_stacks'
 
 
 @dataclass
 class Config:
     inventories: Request
     item_stack_size: Optional[int] = None
+    item_stacks: Dict[str, int] = field(default_factory=dict)
 
 
 def load_request(path: Path) -> Request:
@@ -52,6 +54,12 @@ def load_config(path: Path) -> Config:
     stack = data.pop(STACK_KEY, None)
     if stack is not None and (not isinstance(stack, int) or isinstance(stack, bool) or stack < 2):
         raise ValueError(f'{path}: {STACK_KEY} must be a whole number of at least 2')
+    per_item = data.pop(ITEMS_KEY, None) or {}
+    if not isinstance(per_item, dict):
+        raise ValueError(f'{path}: {ITEMS_KEY} must be like {{"Arrow": 5000}}')
+    for name, n in per_item.items():
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            raise ValueError(f'{path}: {ITEMS_KEY}.{name} must be a whole number of at least 1')
     for name, value in data.items():
         if name.startswith('_'):
             continue
@@ -61,9 +69,9 @@ def load_config(path: Path) -> Config:
             if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= LIMIT:
                 raise ValueError(f'{path}: {name}.{field} must be a whole number from 1 to {LIMIT}')
         request[name] = (value.get('start'), value.get('max'))
-    if not request and stack is None:
+    if not request and stack is None and not per_item:
         raise ValueError(f'{path}: nothing to change')
-    return Config(request, stack)
+    return Config(request, stack, per_item)
 
 
 def current_values(tables: List[InventoryTable]) -> Dict[str, Dict[str, int]]:
@@ -77,9 +85,14 @@ def current_values(tables: List[InventoryTable]) -> Dict[str, Dict[str, int]]:
     return out
 
 
-def dump(tables: List[InventoryTable], path: Path) -> None:
-    """Write the game's current limits as an editable config file."""
+def dump(tables: List[InventoryTable], path: Path, item_stacks: Optional[Dict[str, int]] = None) -> None:
+    """Write the game's current values as an editable config file.
+
+    `item_stacks` (item name -> stack size) is added under "item_stacks"
+    when given."""
     data = {'_comment': 'Slot limits per inventory. In game: size = start + expansions bought, capped at max. '
-                        'Remove inventories you do not want to change, then run: crimson-bag apply <this file>'}
+                        'Remove entries you do not want to change, then run: crimson-bag apply <this file>'}
     data.update(current_values(tables))
+    if item_stacks is not None:
+        data[ITEMS_KEY] = item_stacks
     Path(path).write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')

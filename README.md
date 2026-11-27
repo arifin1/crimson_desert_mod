@@ -50,17 +50,20 @@ To set several inventories at once, put them in a JSON file:
   "Character": {"start": 600, "max": 999},
   "CampWareHouse": {"max": 2000},
   "Wagon": {"start": 12},
-  "item_stack_size": 999
+  "item_stack_size": 999,
+  "item_stacks": {"Arrow": 5000, "Apple": 200}
 }
 ```
 
 ```
 crimson-bag dump -o inventory.json     # write your current values to edit
-crimson-bag apply inventory.json       # apply every inventory in the file
+crimson-bag dump --items -o all.json   # also list every item's stack size
+crimson-bag apply inventory.json       # apply everything in the file
 ```
 
 - **Fields:** each entry takes `start`, `max` or both. A field you leave out keeps the game's value.
 - **Stacks:** `item_stack_size` raises every stackable item below that size to it. Single items such as gear stay at 1, and bigger stacks (money and similar) are never lowered.
+- **Per-item stacks:** `item_stacks` sets exact stack sizes by item name (not case-sensitive), and wins over `item_stack_size`. It can make any item stack, gear included. Use `dump --items` to see every item name.
 - **Comments:** keys starting with `_` are ignored, so you can put notes in a `_comment` key.
 - **Example:** [examples/inventory.json](examples/inventory.json) lists every inventory with its vanilla value, except the bag, which is set to 600/999.
 
