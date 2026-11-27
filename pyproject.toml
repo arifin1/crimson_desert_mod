@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crimson-bag-patcher"
+version = "0.1.0"
+description = "Change inventory slot limits (bag size and more) in Crimson Desert, keeping the archive checksums valid."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["lz4>=4.0"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: Microsoft :: Windows",
+    "Topic :: Games/Entertainment",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+crimson-bag = "crimson_bag_patcher.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
