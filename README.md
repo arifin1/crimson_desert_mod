@@ -1,6 +1,6 @@
-﻿# crimson-bag-patcher
+﻿# Crimson Desert Inventory Mod
 
-Change the bag size, other inventory slot limits and item stack sizes, in **Crimson Desert** (PC, game version 2.06).
+A command-line tool for changing the bag size, other inventory slot limits and item stack sizes in **Crimson Desert** (PC, game version 2.06). The Python package is `crimson-bag-patcher` and the command is `crimson-bag`.
 
 The game normally caps the character bag at 240 slots. With this tool you can set both the starting size and the maximum, for the bag or for any other inventory, such as the camp warehouse, the wagon or housing storage.
 
