@@ -1,5 +1,7 @@
 ﻿# Crimson Desert Game Data Mod
 
+![Crimson Desert Game Data Mod: bigger bag, stack sizes, durability, cooldowns](docs/media/header.png)
+
 A command-line tool that edits **Crimson Desert**'s game data (PC, game version 2.06). It changes:
 - the bag size and other inventory slot limits
 - item stack sizes

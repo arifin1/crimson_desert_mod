@@ -1,0 +1,18 @@
+> crimson-bag apply config.json
+Game: C:\Program Files (x86)\Steam\steamapps\common\Crimson Desert
+  0008/inventory Character: start 50 -> 600, max 240 -> 999
+  0008/inventory CampWareHouse: start 240 -> 240, max 1000 -> 2000
+  0008/inventory Wagon: start 1 -> 12, max 12 -> 12
+  dlc/dlc_01/0008/inventory.dlc_01 Character: start 50 -> 600, max 240 -> 999
+  dlc/dlc_01/0008/inventory.dlc_01 Wagon: start 1 -> 12, max 12 -> 12
+  0008/iteminfo: 2657 stack, 1013 durability, 27 cooldown changes
+  dlc/dlc_01/0008/iteminfo.dlc_01: 3342 stack, 1095 durability, 41 cooldown changes
+Backups go to C:\Users\you\AppData\Local\crimson-bag-patcher\backups
+Patch the game files? [y/N] y
+  reading 0.paz: 100%
+  patched ...\Crimson Desert\0008\0.paz
+  reading 1.paz: 100%
+  patched ...\Crimson Desert\0008\1.paz
+  reading 0.paz: 100%
+  patched ...\Crimson Desert\dlc\dlc_01\0008\0.paz
+Done. `crimson-bag revert` (or Steam "Verify integrity of game files") undoes it.
