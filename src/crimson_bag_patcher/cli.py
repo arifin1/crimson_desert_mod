@@ -140,6 +140,11 @@ def _patch(game: Path, store: BackupStore, request, items: ItemRequest, yes: boo
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:  # double-clicked: apply config.json next to the program
+        from . import easy
+        return easy.run(main, easy.program_dir(), pause=bool(getattr(sys, 'frozen', False)))
     args = _parser().parse_args(argv)
     try:
         game = find_game_dir(args.game)

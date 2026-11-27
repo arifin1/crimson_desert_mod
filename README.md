@@ -8,9 +8,21 @@ A command-line tool that edits **Crimson Desert**'s game data (PC, game version 
 
 Everything is configurable from one JSON file. The Python package is `crimson-bag-patcher` and the command is `crimson-bag`.
 
-> Unofficial fan tool, not affiliated with Pearl Abyss. It is for single-player use. It edits game files, so it backs them up first. Use it at your own risk.
+> Unofficial fan tool, not affiliated with Pearl Abyss. It is for single-player use. It edits game files, so it backs them up first. Use it at your own risk. Tested on game version **2.06**.
 
-## Install
+## Download (no Python needed)
+
+1. Download `crimson-desert-mod-v<version>-windows.zip` from [Releases](https://github.com/arifin1/crimson_desert_mod/releases) and unzip it anywhere.
+2. Close the game.
+3. Open `config.json` in Notepad and set the values you want. Delete any line you don't want to change.
+4. Double-click `crimson-bag.exe` and type `y` to confirm.
+5. Start the game.
+
+To undo everything, open a terminal in that folder and run `crimson-bag.exe revert`, or use Steam's *Verify integrity of game files*.
+
+Windows SmartScreen may warn about the .exe because it isn't code-signed. Click *More info*, then *Run anyway*. You can also build it yourself from this source (see [Development](#development)).
+
+## Install with Python
 
 You need Python 3.10 or newer.
 
@@ -140,6 +152,15 @@ pytest
 
 The tests build a tiny fake game install, so they don't need the real game.
 
+To build the Windows release (`dist/crimson-bag.exe` and the zip):
+
+```
+pip install -e .[release]
+python scripts/build_release.py
+```
+
+Run with no arguments, the tool goes into double-click mode (`easy.py`). It applies `config.json` next to the program, or writes the sample there first if the file is missing.
+
 | Module | Purpose |
 | --- | --- |
 | `checksum.py` | PaChecksum, the inverse mix and the forging of the padding block |
@@ -152,6 +173,17 @@ The tests build a tiny fake game install, so they don't need the real game.
 | `backup.py` | Keeps SHA-256-verified backups, plus restore |
 | `patcher.py` | Plans and applies inventory changes and writes patched archives |
 | `cli.py` | The command line |
+| `easy.py` | Double-click mode |
+
+## Credits
+
+This tool builds on research shared by the Crimson Desert modding community:
+- [NattKh's Crimson Desert save editor and game mods](https://github.com/NattKh/CRIMSON-DESERT-SAVE-EDITOR-AND-GAME-MODS): the archive checksum chain and the save format
+- [CrimsonDesertModdingTools](https://github.com/NattKh/CrimsonDesertModdingTools): the archive format and the table field names
+- [CrimsonForge](https://github.com/hzeemr/crimsonforge): the PaChecksum algorithm
+- [crimson-desert-unpacker](https://github.com/lazorr410/crimson-desert-unpacker): the archive layout
+
+No code from these projects is included. The archive reader, checksum and patching code here were written from scratch for game version 2.06.
 
 ## License
 
