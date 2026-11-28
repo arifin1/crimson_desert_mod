@@ -1,4 +1,4 @@
-﻿"""JSON config: read it into patch requests, or dump the game's current values.
+"""JSON config: read it into patch requests, or dump the game's current values.
 
 Inventory entries are `name -> {"start": N, "max": N}` (either field may be
 left out to keep the game's value). Item settings use these keys:
@@ -84,8 +84,17 @@ def load_config(path: Path) -> Config:
         data = json.loads(Path(path).read_text(encoding='utf-8-sig'))
     except json.JSONDecodeError as e:
         raise ValueError(f'{path}: not valid JSON ({e})') from None
+    return parse_config(data, path)
+
+
+def parse_config(data, source='config', allow_empty: bool = False) -> Config:
+    """Turn a decoded JSON object into a Config. `source` names it in error messages.
+
+    An empty config is an error unless `allow_empty` (the UI starts from one)."""
+    path = source
     if not isinstance(data, dict):
         raise ValueError(f'{path}: expected a JSON object')
+    data = dict(data)
 
     items = ItemRequest()
     if data.get(STACK_KEY) is not None:
@@ -110,9 +119,37 @@ def load_config(path: Path) -> Config:
             if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= LIMIT:
                 raise ValueError(f'{path}: {name}.{fname} must be a whole number from 1 to {LIMIT}')
         request[name] = (value.get('start'), value.get('max'))
-    if not request and items.empty():
+    if not request and items.empty() and not allow_empty:
         raise ValueError(f'{path}: nothing to change')
     return Config(request, items)
+
+
+def config_to_dict(config: Config) -> dict:
+    """The JSON form of a config, as `parse_config` reads it. Unset values are left out."""
+    data: dict = {}
+    for name, (start, mx) in config.inventories.items():
+        entry = {}
+        if start is not None:
+            entry['start'] = start
+        if mx is not None:
+            entry['max'] = mx
+        if entry:
+            data[name] = entry
+    it = config.items
+    for key, value in ((STACK_KEY, it.stack_size), (ITEMS_KEY, it.stacks),
+                       (DURABILITY_KEY, it.durability), (DURABILITIES_KEY, it.durabilities),
+                       (COOLDOWN_KEY, it.cooldown_seconds), (COOLDOWNS_KEY, it.cooldowns)):
+        if value is not None and value != {}:
+            if key in (COOLDOWN_KEY, COOLDOWNS_KEY):  # 1.0 -> 1 keeps the file tidy
+                value = _tidy(value)
+            data[key] = value
+    return data
+
+
+def _tidy(value):
+    if isinstance(value, dict):
+        return {k: _tidy(v) for k, v in value.items()}
+    return int(value) if float(value).is_integer() else value
 
 
 def current_values(tables: List[InventoryTable]) -> Dict[str, Dict[str, int]]:

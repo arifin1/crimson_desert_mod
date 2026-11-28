@@ -1,4 +1,4 @@
-﻿"""Command line: `crimson-bag status | patch | apply | stack | durability | cooldown | dump | revert`."""
+"""Command line: `crimson-bag status | patch | apply | stack | durability | cooldown | dump | revert | gui`."""
 from __future__ import annotations
 
 import argparse
@@ -80,6 +80,9 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument('--list', action='store_true', help='only show what would be put back')
     s.add_argument('--force', action='store_true', help='revert even if the game was updated since the backup')
     s.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
+
+    s = sub.add_parser('gui', help='open the settings window')
+    s.add_argument('--config', type=Path, default=None, help='settings file (default: config.json next to the program)')
     return p
 
 
@@ -146,6 +149,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         from . import easy
         return easy.run(main, easy.program_dir(), pause=bool(getattr(sys, 'frozen', False)))
     args = _parser().parse_args(argv)
+    if args.command == 'gui':
+        from . import gui
+        extra = [] if args.game is None else ['--game', str(args.game)]
+        extra += [] if args.backup_dir is None else ['--backup-dir', str(args.backup_dir)]
+        extra += [] if args.config is None else ['--config', str(args.config)]
+        return gui.main(extra)
     try:
         game = find_game_dir(args.game)
     except FileNotFoundError as e:

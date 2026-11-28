@@ -16,7 +16,7 @@ import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
 def default_backup_dir() -> Path:
@@ -87,6 +87,27 @@ class BackupStore:
 
     def entries(self) -> Dict[str, dict]:
         return self._load()
+
+    def original(self, paz: Path, _pamt_hashes: Optional[Dict[Path, str]] = None) -> Optional[Path]:
+        """The backup of `paz` if it still belongs to the installed game, else None.
+
+        A backup belongs to the game while the group's 0.pamt is unchanged
+        (no game update since). Only the size is checked here, not the full
+        SHA-256, so this is cheap enough to call when reading values.
+        `_pamt_hashes` caches 0.pamt hashes between calls."""
+        try:
+            rel = self._rel(paz)
+        except ValueError:
+            return None
+        info = self._load().get(rel)
+        dst = self.backup_path(rel)
+        if not info or not dst.is_file() or dst.stat().st_size != info['size']:
+            return None
+        pamt = Path(paz).parent / '0.pamt'
+        cache = _pamt_hashes if _pamt_hashes is not None else {}
+        if pamt not in cache:
+            cache[pamt] = sha256_file(pamt)
+        return dst if cache[pamt] == info['pamt_sha256'] else None
 
     def restore_all(self, force: bool = False, dry_run: bool = False) -> List[RestoreResult]:
         """Copy every backup back into the game folder.

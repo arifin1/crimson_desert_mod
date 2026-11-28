@@ -6,7 +6,7 @@ Ready-to-paste text for a Nexus Mods page. Nexus uses BBCode; convert the headin
 
 **Short summary (Nexus "brief overview", max 350 characters):**
 
-Raise the bag cap from 240 to up to 65535 slots, make items stack to 999, give gear more durability and cut item cooldowns. One config file, one double-click. Backs up everything and can revert with one command. Game version 2.06.
+Raise the bag cap from 240 to up to 65535 slots, make items stack to 999, give gear more durability and cut item cooldowns. Easy settings window. Backs up everything and reverts with one click. Game version 2.06.
 
 ---
 
@@ -24,12 +24,14 @@ Tired of a full bag? This tool edits Crimson Desert's game data so you decide th
 **How to install**
 1. Close the game.
 2. Unzip anywhere.
-3. Open config.json in Notepad and set your values. Delete lines you don't want.
-4. Double-click crimson-bag.exe and type y.
-5. Play.
+3. Double-click CrimsonDesertMod.exe.
+4. Set your values: bag and storage sizes on the Inventories tab; stack size, durability and cooldowns on the Items tab. The window shows every item's original and new value before you apply.
+5. Click "Apply to game" and play.
+
+Prefer files? Edit config.json in Notepad and double-click crimson-bag.exe instead.
 
 **How to uninstall**
-Run `crimson-bag.exe revert` from the folder, or use Steam's "Verify integrity of game files".
+Click "Revert game to original" in the window, or use Steam's "Verify integrity of game files".
 
 **Good to know**
 - **Bag size formula:** start + the expansions you've bought, up to the cap. With start 600, cap 999 and 190 expansions bought, you get 790 slots.

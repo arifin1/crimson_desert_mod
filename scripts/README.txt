@@ -7,21 +7,29 @@ Unofficial fan tool. Single-player only. Use at your own risk.
 
 HOW TO USE
 1. Close the game.
-2. Open config.json in Notepad and set the values you want.
-   Delete any line you don't want to change.
-3. Double-click crimson-bag.exe and type y to confirm.
-4. Start the game.
+2. Double-click CrimsonDesertMod.exe.
+3. Set the values you want:
+   - Inventories tab: double-click an inventory (Character is your bag).
+   - Items tab: stack size, durability and cooldown for every item,
+     or double-click an item for an exact value.
+4. Click "Apply to game".
+5. Start the game.
 
-The tool backs up every game file before it changes it.
+The tool backs up every game file before it changes it. Your settings
+are saved in config.json and load again next time.
 
 UNDO EVERYTHING
-Open a terminal in this folder and run:
-    crimson-bag.exe revert
-Or use Steam: right-click the game > Properties > Installed Files >
+Click "Revert game to original" in the window, or use Steam:
+right-click the game > Properties > Installed Files >
 "Verify integrity of game files".
 
 AFTER A GAME UPDATE
-Updates usually undo the changes. Double-click crimson-bag.exe again.
+Updates usually undo the changes. Open the window and click
+"Apply to game" again.
+
+WITHOUT THE WINDOW
+Edit config.json in Notepad, then double-click crimson-bag.exe and
+type y. To undo, open a terminal here and run: crimson-bag.exe revert
 
 MORE COMMANDS
     crimson-bag.exe status --all     show every inventory's slot limits

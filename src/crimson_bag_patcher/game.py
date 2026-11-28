@@ -109,6 +109,11 @@ def find_inventory_tables(game: Path, groups: Optional[Iterable[Path]] = None,
     tables = []
     for group in groups if groups is not None else group_dirs(game):
         try:
+            # The index lists every extension it uses, whole, in its extension
+            # table. Skipping groups without this one avoids parsing ~4 million
+            # entries (30+ s) for the two groups that hold tables.
+            if b'staticinfobody' not in (Path(group) / '0.pamt').read_bytes():
+                continue
             pamt = read_pamt(group)
         except Exception:  # an index we cannot read cannot hold our table either
             continue
